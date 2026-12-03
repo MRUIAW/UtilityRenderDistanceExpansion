@@ -5,7 +5,7 @@ version = "1.1.0"
 [info]
 name = "URDE | UtilityRenderDistanceExpansion"
 description = "Independent server actor-interest and client collection/detail ranges"
-tags = ["platform:levilamina", "type:mod"]
+tags = ["platform:levilamina", "type:mod", "utility"]
 logo = "https://raw.githubusercontent.com/MRUIAW/UtilityRenderDistanceExpansion/refs/heads/main/assets/URDE_logo.png"
 
 [[variants.""]]
