@@ -2,6 +2,8 @@
 
 ## [1.1.0] - 2026-11-27
 
+- Add 1.26.51 / LeviLamina 26.51.9 server and client builds alongside 1.26.60 / 26.60.9: new `ll_version` xmake option, CI matrix, and `ll26.51` package variants. On 26.51 the movement lever hooks are omitted because `SpatialActorNetworkData::mEntity` is absent; `update_interval` reports `native/inactive`, while ranges, replication and particle settings remain available.
+- Add the LeviLauncher Android native port under `android/` for game builds 1.26.60.04 and 1.26.51.01, including Mod Menu settings and the particle range/capacity port.
 - Upgrade LeviLamina requirement to `26.60.9` (`>=26.60.9 <26.61.0`) for both server and client packages.
 - Add client `particle_range` (default `512` blocks, `1..512` or `vanilla`): hooks `Level::$addParticle` to replace the 32-block default / 5x global camera distance gate via `ParticleSystemInterface::instance`. For `isGlobal=true` requests, preserves `max(particle_range, native_global_radius)`.
 - Add client `particle_capacity` (default `16384`, whole `1..65536` or `vanilla`): hooks `ParticleEmitterActual::$emitParticleManually` and `EmitterRateManualComponent::$getNumberOfManualParticlesAllowed` to raise manual particle emitter caps without oldest-first eviction.

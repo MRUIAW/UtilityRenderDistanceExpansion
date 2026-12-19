@@ -1,0 +1,10 @@
+{
+  "type": "preload-native",
+  "name": "URDE | Mobile Render Distance Expansion",
+  "author": "URDE mobile port",
+  "version": "1.1.0",
+  "entry": "liburde.so",
+  "minecraft_versions": ["1.26.*"],
+  "overwrite_files": ["config/config.json"],
+  "overwrite_folders": ["config"]
+}

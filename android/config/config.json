@@ -1,0 +1,16 @@
+{
+    "version": 1,
+    "enabled": true,
+    "entity_range": 128,
+    "block_entity_range": 128,
+    "terrain_detail": 128,
+    "particle_range": 512,
+    "particle_capacity": 16384,
+    "entity_shape": "square",
+    "replication_margin": 16,
+    "update_interval": 1,
+    "hook_actors": true,
+    "hook_block_entities": true,
+    "hook_terrain": true,
+    "diagnose_replication": false
+}
