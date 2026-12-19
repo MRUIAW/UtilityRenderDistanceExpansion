@@ -15,7 +15,7 @@ The build-specific data lives in `src/game/Profile.cpp`.
 | Far chunks offset | 0x59C | 0x5A4 | terrain detail |
 | Fog end offset (logging only) | 0x430 | 0x438 | diagnostics |
 | Temporary block list offset | 0x9E8 | 0x9F0 | block-entity result vector |
-| `Level::addParticle` slot | 2 | 2 | particle range scope |
+| `Level::addParticle` slot | 254 | 254 | particle range scope (thunk -> body) |
 | Particle distance slot | 2 | 2 | `ParticleSystemInterfaceProxy::getDistanceToCameraSqr` |
 | Manual emit slot | 10 | 10 | `ParticleEmitterActual::emitParticleManually` |
 | Manual allowed slot | 8 | 8 | `EmitterRateManualComponent::getNumberOfManualParticlesAllowed` |
@@ -51,9 +51,11 @@ that feature is disabled.
    - `renderBlockEntities`: reads the two render queue offsets;
    - `fetchEntities`: called with `x1=0,w3=0,w4=0` through BlockSource vtable slot 29;
    - block predicate: `[vtable+0x30]` with a camera Vec3 argument;
-   - `Level::addParticle`: the Level vtable function that calls all four particle
-     interface methods (distance 0x10, view chunks 0x18, particle view distance 0x20,
-     instance 0x28), with `isGlobal` in `w6`;
+   - `Level::addParticle`: slot 254 is a two-instruction thunk (`ldr x0,[x0,#disp]`
+     followed by `b body`); follow it and hook the body, which takes `isGlobal` in
+     `w6` and calls the particle interface's distance (0x10), view-chunks (0x18),
+     particle-view-distance (0x20) and instance (0x28) methods. Slot 2 is
+     `Level::initialize` and must not be hooked;
    - particle emitters: verify `emitParticleManually` takes two Vec3 pointers and a
      float, `getNumberOfManualParticlesAllowed` ends in the configured native count, and
      `setMaxNumParticles` writes the uint64 at offset 0x3c0.

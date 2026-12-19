@@ -59,7 +59,7 @@ MSVC headers.
 | `LevelRendererPlayer::updateViewArea` | `19LevelRendererPlayer` | 11 |
 | `LevelRendererPlayer::preRenderUpdate` | `19LevelRendererPlayer` | 23 |
 | `BlockSource::fetchEntities(Actor const*, AABB const&, bool, bool)` | `11BlockSource` | 29 |
-| `Level::addParticle` | `5Level` | 2 |
+| `Level::addParticle` | `5Level` | 254 |
 | `ParticleSystemInterfaceProxy::getDistanceToCameraSqr` | `28ParticleSystemInterfaceProxy` | 2 |
 | `ParticleSystemInterfaceProxy::getViewDistanceChunks` | `28ParticleSystemInterfaceProxy` | 3 |
 | `ParticleSystemInterfaceProxy::getParticleViewDistance` | `28ParticleSystemInterfaceProxy` | 4 |
@@ -68,15 +68,19 @@ MSVC headers.
 | `ParticleEmitterActual::setMaxNumParticles` | `N14ParticleSystem21ParticleEmitterActualE` | 32 |
 | `EmitterRateManualComponent::getNumberOfManualParticlesAllowed` | `N14ParticleSystem26EmitterRateManualComponentE` | 8 |
 
-The party classes' vtable order follows the base class (`ParticleEmitter` and
+The particle classes' vtable order follows the base class (`ParticleEmitter` and
 `EffectComponentBase`) first; the generated LL header's own listing is not the final
 layout. The slot numbers above were checked by reading the vtable entries and
 disassembling the resulting functions.
 
-`Level::addParticle` was identified as the only Level vtable function that calls all
-four `ParticleSystemInterfaceProxy` methods: distance (vtable offset 0x10), view
-chunks (0x18), particle view distance (0x20) and instance (0x28). It takes the
-`isGlobal` argument in `w6`. Both Android profiles have this slot at index 2.
+`Level::addParticle` (slot 254 in both Android profiles) is a two-instruction thunk:
+it loads the internal particle owner from the Level object (`Level+0x4d0` on
+1.26.51.01, `Level+0x4d8` on 1.26.60.04) and branches to the body. The body consumes
+the six arguments and takes `isGlobal` in `w6`. It calls the particle interface's
+distance (vtable offset 0x10), view-chunks (0x18), particle-view-distance (0x20) and
+instance (0x28) methods. Slot 2 is `Level::initialize`; hooking it as addParticle
+crashes when a world is opened. Always follow the thunk and check the body before
+installing a hook.
 
 ### 4.2 Non-virtual functions (AOB)
 
@@ -123,8 +127,8 @@ fog, view distance or tick distance.
 Desktop URDE 1.1.0 adds `particle_range` and `particle_capacity`. The Android port uses
 the same decisions from `src/config/Particle.h`:
 
-- `Level::addParticle` (slot 2) is wrapped to remember its `isGlobal` argument in a
-  thread-local scope.
+- `Level::addParticle` (slot 254) is wrapped after resolving its thunk to the body,
+  and remembers its `isGlobal` argument in a thread-local scope.
 - Inside that scope, `getDistanceToCameraSqr` is rescaled so the native comparison
   becomes `effectiveRadius(particle_range, viewChunks, particleViewDistance, isGlobal)`
   exactly as on desktop. The native radius is `32 + (clamp(viewChunks*8, 40, 64) - 32) *

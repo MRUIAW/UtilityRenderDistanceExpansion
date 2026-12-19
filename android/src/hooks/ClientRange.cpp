@@ -200,6 +200,34 @@ bool plausibleFunctionEntry(uintptr_t address, char const* name) {
     return ok;
 }
 
+// Level::addParticle is a two-instruction vtable thunk in both Android builds:
+//     ldr x0, [x0, #disp]
+//     b   body
+// It converts Level* to the internal particle owner before jumping. Patch the
+// body, not the 8-byte thunk, and reject an unknown shape (fail closed).
+uintptr_t resolveAddParticleBody(uintptr_t entry) {
+    if (!entry) return 0;
+    uint32_t load = 0;
+    uint32_t branch = 0;
+    std::memcpy(&load, reinterpret_cast<void const*>(entry), sizeof(load));
+    std::memcpy(&branch, reinterpret_cast<void const*>(entry + 4), sizeof(branch));
+    bool const isLoadX0FromX0 = (load & 0xFFC00000u) == 0xF9400000u && (load & 0x1Fu) == 0 &&
+                                ((load >> 5) & 0x1Fu) == 0 && ((load >> 10) & 0xFFFu) != 0;
+    if (isLoadX0FromX0 && (branch & 0xFC000000u) == 0x14000000u) {
+        uint32_t const shifted = branch << 6;
+        int64_t const delta = static_cast<int64_t>(static_cast<int32_t>(shifted)) >> 4;
+        if (delta != 0) {
+            uintptr_t const target = static_cast<uintptr_t>(entry + 4 + delta);
+            urde::log::info("addParticle thunk=0x{:x} -> body=0x{:x}", entry,
+                            target);
+            return target;
+        }
+    }
+    urde::log::error("addParticle thunk shape unrecognized at 0x{:x}: first=0x{:08x} second=0x{:08x}", entry,
+                     load, branch);
+    return 0;
+}
+
 bool saneCenter(Vec3 const& center) {
     return finite(center) && std::fabs(center.x) < 3.0e7f && std::fabs(center.y) < 3.0e7f &&
            std::fabs(center.z) < 3.0e7f;
@@ -511,8 +539,9 @@ bool installParticleHooks(game::Profile const& profile) {
     if (profile.levelAddParticleSlot < 0 || profile.particleDistanceSlot < 0 || profile.particleEmitterSlot < 0 ||
         profile.particleManualAllowedSlot < 0 || profile.offParticleMaxParticles <= 0) return false;
 
-    uintptr_t addParticle = pl::memory::resolveVtableFunction("5Level", profile.levelAddParticleSlot,
-                                                              "libminecraftpe.so");
+    uintptr_t addParticleEntry = pl::memory::resolveVtableFunction("5Level", profile.levelAddParticleSlot,
+                                                                   "libminecraftpe.so");
+    uintptr_t addParticle = resolveAddParticleBody(addParticleEntry);
     uintptr_t particleDistance = pl::memory::resolveVtableFunction(
         "28ParticleSystemInterfaceProxy", profile.particleDistanceSlot, "libminecraftpe.so");
     uintptr_t particleEmit = pl::memory::resolveVtableFunction(
@@ -520,10 +549,11 @@ bool installParticleHooks(game::Profile const& profile) {
     uintptr_t particleManualAllowed = pl::memory::resolveVtableFunction(
         "N14ParticleSystem26EmitterRateManualComponentE", profile.particleManualAllowedSlot,
         "libminecraftpe.so");
-    urde::log::info("resolve addParticle={} particleDistance={} emitParticleManually={} manualAllowed={}",
-                    addParticle, particleDistance, particleEmit, particleManualAllowed);
+    urde::log::info("resolve addParticle slot={} thunk={} body={} particleDistance={} emitParticleManually={} "
+                    "manualAllowed={}",
+                    profile.levelAddParticleSlot, addParticleEntry, addParticle, particleDistance, particleEmit,
+                    particleManualAllowed);
     if (!addParticle || !particleDistance || !particleEmit || !particleManualAllowed) return false;
-    if (!plausibleFunctionEntry(addParticle, "addParticle")) return false;
     if (!plausibleFunctionEntry(particleDistance, "getDistanceToCameraSqr")) return false;
     if (!plausibleFunctionEntry(particleEmit, "emitParticleManually")) return false;
     if (!plausibleFunctionEntry(particleManualAllowed, "getNumberOfManualParticlesAllowed")) return false;
