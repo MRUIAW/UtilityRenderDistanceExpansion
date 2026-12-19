@@ -2,15 +2,21 @@ on:
   release:
     types:
       - published
-  
+
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      URDE_LL_VERSION: ${{ matrix.ll_version }}
     strategy:
+      fail-fast: false
       matrix:
         target_type:
           - server
           - client
+        ll_version:
+          - "26.60.9"
+          - "26.51.9"
     steps:
       - uses: actions/checkout@v7
 
@@ -22,12 +28,12 @@ jobs:
         with:
           path: |
             ~/AppData/Local/.xmake
-          key: xmake-${{ hashFiles('xmake.lua') }}
+          key: xmake-${{ matrix.ll_version }}-${{ hashFiles('xmake.lua') }}
           restore-keys: |
-            xmake-
+            xmake-${{ matrix.ll_version }}-
 
       - name: Setup LLVM
-        uses: ZhongRuoyu/setup-llvm@v0
+        uses: Zhongruoyu/setup-llvm@v0
         with:
           llvm-version: 22
 
@@ -35,14 +41,14 @@ jobs:
           xmake repo -u
 
       - run: |
-          xmake f -a x64 -m release -p windows --target_type=${{ matrix.target_type }} -y
+          xmake f -a x64 -m release -p windows --target_type=${{ matrix.target_type }} --ll_version=${{ matrix.ll_version }} -y
 
       - run: |
           xmake -w -y
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ github.event.repository.name }}-${{ github.sha }}-${{ matrix.target_type }}-windows-x64
+          name: ${{ github.event.repository.name }}-${{ github.sha }}-${{ matrix.target_type }}-${{ matrix.ll_version }}-windows-x64
           path: |
             bin/${{ matrix.target_type }}/
 
@@ -68,27 +74,37 @@ jobs:
     permissions:
       contents: write
     strategy:
+      fail-fast: false
       matrix:
         target_type:
           - server
           - client
+        ll_version:
+          - "26.60.9"
+          - "26.51.9"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/download-artifact@v8
         with:
-          name: ${{ github.event.repository.name }}-${{ github.sha }}-${{ matrix.target_type }}-windows-x64
+          name: ${{ github.event.repository.name }}-${{ github.sha }}-${{ matrix.target_type }}-${{ matrix.ll_version }}-windows-x64
           path: artifact
 
       - run: |
           cp CHANGELOG.md LICENSE README.md artifact/
 
-      - run: |
-          zip -r ../${{ github.event.repository.name }}-${{ matrix.target_type }}-windows-x64.zip *
-        working-directory: artifact
+      - name: Package release asset
+        run: |
+          SUFFIX=""
+          if [ "${{ matrix.ll_version }}" = "26.51.9" ]; then
+            SUFFIX="-ll26.51"
+          fi
+          ASSET="${{ github.event.repository.name }}-${{ matrix.target_type }}-windows-x64${SUFFIX}.zip"
+          echo "ASSET=$ASSET" >> "$GITHUB_ENV"
+          (cd artifact && zip -r "../$ASSET" *)
 
       - uses: softprops/action-gh-release@v3
         with:
           files: |
-            ${{ github.event.repository.name }}-${{ matrix.target_type }}-windows-x64.zip
+            ${{ env.ASSET }}
